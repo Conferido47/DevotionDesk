@@ -84,6 +84,8 @@ namespace DevotionDesk
             var source = normalized switch
             {
                 "dark" => "Themes/Theme.Dark.xaml",
+                "sepia" => "Themes/Theme.Sepia.xaml",
+                "paper" => "Themes/Theme.Sepia.xaml",
                 "light" => "Themes/Theme.Light.xaml",
                 _ => "Themes/Theme.Light.xaml"
             };

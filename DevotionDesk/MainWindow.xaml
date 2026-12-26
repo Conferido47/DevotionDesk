@@ -9,14 +9,21 @@
         mc:Ignorable="d"
         Title="DevotionDesk"
         Icon="pack://application:,,,/Assets/DevotionDesk.ico"
-        Height="720"
-        Width="1403"
+        Height="760"
+        Width="1440"
+        MinWidth="1080"
+        MinHeight="640"
         WindowStyle="None"
         ResizeMode="CanResize"
         Background="Transparent"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        AllowDrop="True"
+        DragOver="MainWindow_DragOver"
+        Drop="MainWindow_Drop"
+        PreviewKeyDown="MainWindow_PreviewKeyDown"
+        Closing="MainWindow_Closing">
 
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="0"
@@ -486,7 +493,6 @@
         </Style>
     </Window.Resources>
 
-
     <Border CornerRadius="12"
             Background="{DynamicResource BgApp}"
             SnapsToDevicePixels="True"
@@ -516,6 +522,15 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="SidebarToggleButton"
+                            Content="☰"
+                            Width="34"
+                            Height="30"
+                            Margin="0,0,8,0"
+                            Padding="0"
+                            ToolTip="Toggle library (Ctrl+B)"
+                            Click="SidebarToggleButton_Click"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
                     <svgc:SvgViewbox Width="28"
                                      Height="28"
                                      Margin="0,0,10,0"
@@ -525,6 +540,10 @@
                                FontFamily="{StaticResource FontUIBold}"
                                FontSize="14"
                                Foreground="{DynamicResource TextBold}"/>
+                    <TextBlock Text="  v2"
+                               FontSize="11"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextMuted}"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="1"
@@ -569,26 +588,25 @@
         </Border>
 
         <!-- App content -->
-        <Grid Grid.Row="1" Background="Transparent">
+        <Grid x:Name="MainContentGrid" Grid.Row="1" Background="Transparent">
 
-        <!-- MAIN COLUMNS -->
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="260"/>
+            <ColumnDefinition x:Name="SidebarColumn" Width="260" MinWidth="200"/>
+            <ColumnDefinition x:Name="SidebarSplitterColumn" Width="6"/>
+            <ColumnDefinition Width="*" MinWidth="360"/>
             <ColumnDefinition Width="6"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="6"/>
-            <ColumnDefinition Width="320"/>
+            <ColumnDefinition x:Name="BibleColumn" Width="400" MinWidth="320"/>
         </Grid.ColumnDefinitions>
 
-        <!-- ===================== -->
         <!-- LEFT: PDFs -->
-        <!-- ===================== -->
-        <Border Grid.Column="0" Style="{StaticResource LuxuryCard}">
+        <Border x:Name="SidebarPane" Grid.Column="0" Style="{StaticResource LuxuryCard}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="160"/>
                 </Grid.RowDefinitions>
 
                 <DockPanel Grid.Row="0" LastChildFill="True">
@@ -605,101 +623,157 @@
                             BorderBrush="{DynamicResource BorderSoft}"
                             BorderThickness="1"
                             Foreground="{DynamicResource TextMain}"
-                            ToolTip="Add PDFs"
+                            ToolTip="Add PDFs or drop files here"
                             Click="AddPdfButton_Click"/>
 
-                    <TextBlock Text="PDFs"
+                    <TextBlock Text="Library"
                                VerticalAlignment="Center"
                                Style="{StaticResource NavHeader}"/>
                 </DockPanel>
 
                 <TextBlock Grid.Row="1"
-                   Text="Devotionals"
+                   Text="Devotionals · drop PDFs to import"
                    Margin="0,2,0,12"
+                   TextWrapping="Wrap"
                    Foreground="{DynamicResource TextMuted}"/>
 
-                <!-- LIST + SORT -->
-<Border Grid.Row="2" Style="{StaticResource LuxuryInner}">
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-
-        <ComboBox x:Name="SortCombo"
-                  Margin="0,0,0,10"
-                  SelectionChanged="SortCombo_SelectionChanged" Style="{StaticResource LuxuryComboBox}">
-            <ComboBoxItem Content="Sort: A → Z" IsSelected="True"/>
-            <ComboBoxItem Content="Sort: Z → A"/>
-            <ComboBoxItem Content="Sort: Newest first"/>
-            <ComboBoxItem Content="Sort: Oldest first"/>
-        </ComboBox>
-
-        <ListBox Grid.Row="1"
-                  x:Name="PdfListBox"
-                  FontFamily="{StaticResource FontUIBold}"
-                  FontSize="13"
-                  DisplayMemberPath="DisplayName"
-                  SelectionChanged="PdfListBox_SelectionChanged">
-            <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
-                    <EventSetter Event="PreviewMouseRightButtonDown" Handler="PdfListBoxItem_PreviewMouseRightButtonDown"/>
-                </Style>
-            </ListBox.ItemContainerStyle>
-            <ListBox.ContextMenu>
-                <ContextMenu>
-                    <ContextMenu.Resources>
-                        <Style TargetType="{x:Type Separator}">
-                            <Setter Property="Margin" Value="8,6"/>
-                            <Setter Property="Background" Value="{DynamicResource BorderSoft}"/>
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="{x:Type Separator}">
-                                        <Border Height="1" Background="{TemplateBinding Background}"/>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </ContextMenu.Resources>
-
-                    <MenuItem Header="Rename (display name)" Click="RenamePdf_Click"/>
-                    <Separator/>
-                    <MenuItem Header="Reset name" Click="ResetPdfName_Click"/>
-                </ContextMenu>
-            </ListBox.ContextMenu>
-        </ListBox>
-    </Grid>
-</Border>
-            </Grid>
-        </Border>
-
-
-        <GridSplitter Grid.Column="1"
-                      Width="6"
-                      HorizontalAlignment="Stretch"/>
-
-        <!-- ===================== -->
-        <!-- CENTER: READER -->
-        <!-- ===================== -->
-        <Border Grid.Column="2" Style="{StaticResource LuxuryCard}">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-
-                <TextBlock Grid.Row="0"
-                           Text="Reader"
-                           Style="{StaticResource NavHeader}"/>
-
-                <Border Grid.Row="1" Style="{StaticResource LuxuryInner}">
+                <Border Grid.Row="2" Style="{StaticResource LuxuryInner}">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <!-- Custom PDF controls (pdf.js) -->
+                        <ComboBox x:Name="SortCombo"
+                                  Margin="0,0,0,10"
+                                  SelectionChanged="SortCombo_SelectionChanged" Style="{StaticResource LuxuryComboBox}">
+                            <ComboBoxItem Content="Sort: A → Z" IsSelected="True"/>
+                            <ComboBoxItem Content="Sort: Z → A"/>
+                            <ComboBoxItem Content="Sort: Newest first"/>
+                            <ComboBoxItem Content="Sort: Oldest first"/>
+                        </ComboBox>
+
+                        <ListBox Grid.Row="1"
+                                  x:Name="PdfListBox"
+                                  FontFamily="{StaticResource FontUIBold}"
+                                  FontSize="13"
+                                  DisplayMemberPath="DisplayName"
+                                  SelectionChanged="PdfListBox_SelectionChanged">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="10,8"/>
+                                    <Setter Property="Margin" Value="0,2"/>
+                                    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Bd"
+                                                        Background="{TemplateBinding Background}"
+                                                        CornerRadius="12"
+                                                        Padding="{TemplateBinding Padding}"
+                                                        SnapsToDevicePixels="True">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverFill}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectionFill}"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextBold}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <EventSetter Event="PreviewMouseRightButtonDown" Handler="PdfListBoxItem_PreviewMouseRightButtonDown"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Rename (display name)" Click="RenamePdf_Click"/>
+                                    <Separator/>
+                                    <MenuItem Header="Reset name" Click="ResetPdfName_Click"/>
+                                </ContextMenu>
+                            </ListBox.ContextMenu>
+                        </ListBox>
+                    </Grid>
+                </Border>
+
+                <DockPanel Grid.Row="3" Margin="0,12,0,8">
+                    <Button DockPanel.Dock="Right"
+                            Content="Save"
+                            Padding="10,6"
+                            ToolTip="Bookmark current PDF page or Bible passage"
+                            Click="AddBookmarkButton_Click"/>
+                    <TextBlock Text="Bookmarks"
+                               VerticalAlignment="Center"
+                               Style="{StaticResource NavHeader}"/>
+                </DockPanel>
+
+                <Border Grid.Row="4" Style="{StaticResource LuxuryInner}">
+                    <ListBox x:Name="BookmarksListBox"
+                             DisplayMemberPath="Title"
+                             MouseDoubleClick="BookmarksListBox_MouseDoubleClick"
+                             FontSize="12">
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Open" Click="OpenBookmark_Click"/>
+                                <MenuItem Header="Remove" Click="RemoveBookmark_Click"/>
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                    </ListBox>
+                </Border>
+            </Grid>
+        </Border>
+
+        <GridSplitter x:Name="SidebarSplitter"
+                      Grid.Column="1"
+                      Width="6"
+                      HorizontalAlignment="Stretch"
+                      ResizeBehavior="PreviousAndNext"/>
+
+        <!-- CENTER: READER -->
+        <Border Grid.Column="2" Style="{StaticResource LuxuryCard}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,0,0,8">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="JumpToTodayButton"
+                                Content="Jump to Today"
+                                Click="JumpToTodayButton_Click"
+                                Padding="12,7"
+                                Margin="0,0,8,0"
+                                ToolTip="Find today's dated reading in this PDF"/>
+                        <Button x:Name="BookmarkPageButton"
+                                Content="Bookmark page"
+                                Click="BookmarkPageButton_Click"
+                                Padding="12,7"
+                                Margin="0,0,8,0"/>
+                        <Button x:Name="NotesToggleButton"
+                                Content="Notes"
+                                Click="NotesToggleButton_Click"
+                                Padding="12,7"/>
+                    </StackPanel>
+                    <TextBlock Text="Reader"
+                               VerticalAlignment="Center"
+                               Style="{StaticResource NavHeader}"/>
+                </DockPanel>
+
+                <Border Grid.Row="1" Style="{StaticResource LuxuryInner}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Unified PDF toolbar -->
                         <Border x:Name="PdfToolbar"
                                  Grid.Row="0"
                                  Background="{DynamicResource BgCardSoft}"
@@ -707,7 +781,7 @@
                                  BorderThickness="1"
                                  CornerRadius="12"
                                  Padding="10,8"
-                                 Margin="0,0,0,10"
+                                 Margin="0,0,0,8"
                                  Visibility="Collapsed">
                             <DockPanel LastChildFill="False">
                                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
@@ -716,23 +790,13 @@
                                              Click="PdfPrevButton_Click"
                                              Padding="14,8"
                                              Margin="0,0,8,0"
-                                             Background="{DynamicResource BgCardSoft}"
-                                             Foreground="{DynamicResource TextMain}"
-                                             BorderBrush="{DynamicResource BorderSoft}"
-                                             BorderThickness="1"
-                                             Cursor="Hand"
-                                             FontFamily="{StaticResource FontUIBold}"/>
+                                             ToolTip="Previous page (Left)"/>
                                      <Button x:Name="PdfNextButton"
                                              Content="Next"
                                              Click="PdfNextButton_Click"
                                              Padding="14,8"
                                              Margin="0,0,14,0"
-                                             Background="{DynamicResource BgCardSoft}"
-                                             Foreground="{DynamicResource TextMain}"
-                                             BorderBrush="{DynamicResource BorderSoft}"
-                                             BorderThickness="1"
-                                             Cursor="Hand"
-                                             FontFamily="{StaticResource FontUIBold}"/>
+                                             ToolTip="Next page (Right)"/>
 
                                      <TextBlock Text="Page"
                                                 VerticalAlignment="Center"
@@ -756,7 +820,7 @@
                                     </Border>
 
                                      <TextBlock x:Name="PdfPageCountText"
-                                                Text="/ 0"
+                                                Text="/ —"
                                                 VerticalAlignment="Center"
                                                 Foreground="{DynamicResource TextMuted}"
                                                 Margin="0,0,14,0"/>
@@ -767,13 +831,7 @@
                                             Content="-"
                                             Click="PdfZoomOutButton_Click"
                                             Padding="12,8"
-                                            Margin="0,0,8,0"
-                                            Background="Transparent"
-                                             Foreground="{DynamicResource TextMain}"
-                                             BorderBrush="{DynamicResource BorderSoft}"
-                                            BorderThickness="1"
-                                            Cursor="Hand"
-                                            FontFamily="{StaticResource FontUIBold}"/>
+                                            Margin="0,0,8,0"/>
 
                                      <TextBlock x:Name="PdfZoomText"
                                                Text="100%"
@@ -786,13 +844,7 @@
                                             Content="+"
                                             Click="PdfZoomInButton_Click"
                                             Padding="12,8"
-                                            Margin="0,0,10,0"
-                                            Background="Transparent"
-                                             Foreground="{DynamicResource TextMain}"
-                                             BorderBrush="{DynamicResource BorderSoft}"
-                                            BorderThickness="1"
-                                            Cursor="Hand"
-                                            FontFamily="{StaticResource FontUIBold}"/>
+                                            Margin="0,0,10,0"/>
 
                                      <Button x:Name="PdfFitWidthButton"
                                              Content="Fit width"
@@ -801,15 +853,35 @@
                                              Background="{DynamicResource AccentPrimary}"
                                              Foreground="{DynamicResource OnAccent}"
                                              BorderBrush="{DynamicResource AccentPrimary}"
-                                             BorderThickness="1"
-                                             Cursor="Hand"
-                                             FontFamily="{StaticResource FontUIBold}"/>
+                                             BorderThickness="1"/>
                                 </StackPanel>
                             </DockPanel>
                         </Border>
 
-                        <!-- Viewer surface -->
-                        <Grid Grid.Row="1">
+                        <ItemsControl x:Name="VerseChipsList"
+                                      Grid.Row="1"
+                                      Margin="0,0,0,8"
+                                      Visibility="Collapsed">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Content="{Binding Display}"
+                                            Tag="{Binding}"
+                                            Click="VerseChip_Click"
+                                            Margin="0,0,8,6"
+                                            Padding="10,6"
+                                            ToolTip="Open this passage in the Bible pane"
+                                            Background="{DynamicResource BgCard}"
+                                            BorderBrush="{DynamicResource BorderSoft}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Grid Grid.Row="2">
                              <TextBlock x:Name="ReaderStatusText"
                                         Text="(Select a PDF on the left)"
                                         Foreground="{DynamicResource TextMuted}"
@@ -823,204 +895,188 @@
                         </Grid>
                     </Grid>
                 </Border>
+
+                <Border x:Name="NotesDrawer"
+                        Grid.Row="2"
+                        Style="{StaticResource LuxuryInner}"
+                        Margin="0,10,0,0"
+                        Visibility="Collapsed">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="140"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right"
+                                    Content="Save notes"
+                                    Padding="10,6"
+                                    Click="SaveNotesButton_Click"/>
+                            <TextBlock x:Name="NotesHeaderText"
+                                       Text="Study notes"
+                                       VerticalAlignment="Center"
+                                       Style="{StaticResource NavHeader}"/>
+                        </DockPanel>
+                        <TextBox x:Name="NotesTextBox"
+                                 Grid.Row="1"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto"
+                                 Background="{DynamicResource InputBg}"
+                                 BorderBrush="{DynamicResource InputBorder}"
+                                 BorderThickness="1"
+                                 Padding="10"
+                                 LostFocus="NotesTextBox_LostFocus"/>
+                    </Grid>
+                </Border>
             </Grid>
         </Border>
 
         <GridSplitter Grid.Column="3"
                       Width="6"
-                      HorizontalAlignment="Stretch"/>
+                      HorizontalAlignment="Stretch"
+                      ResizeBehavior="PreviousAndNext"/>
 
-        <!-- ===================== -->
-        <!-- RIGHT: BIBLE + NOTES -->
-        <!-- ===================== -->
-        <Grid Grid.Column="4" Margin="8">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
+        <!-- RIGHT: BIBLE -->
+        <Border Grid.Column="4" Style="{StaticResource LuxuryCard}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-            <!-- Theme toggle -->
-            <StackPanel Grid.Row="0"
-                        Orientation="Horizontal"
-                        HorizontalAlignment="Right"
-                        Margin="0,0,0,8">
-                <Button x:Name="ThemeLightButton"
-                        Content="Light"
-                        Click="ThemeLightButton_Click"
-                        Padding="12,7"
-                        Margin="0,0,6,0"
-                        FontFamily="{StaticResource FontUIBold}"/>
-                <Button x:Name="ThemeDarkButton"
-                        Content="Dark"
-                        Click="ThemeDarkButton_Click"
-                        Padding="12,7"
-                        FontFamily="{StaticResource FontUIBold}"/>
-            </StackPanel>
+                <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,0,0,8">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="ThemeLightButton"
+                                Content="Light"
+                                Click="ThemeLightButton_Click"
+                                Padding="10,6"
+                                Margin="0,0,6,0"/>
+                        <Button x:Name="ThemeSepiaButton"
+                                Content="Sepia"
+                                Click="ThemeSepiaButton_Click"
+                                Padding="10,6"
+                                Margin="0,0,6,0"/>
+                        <Button x:Name="ThemeDarkButton"
+                                Content="Dark"
+                                Click="ThemeDarkButton_Click"
+                                Padding="10,6"/>
+                    </StackPanel>
+                    <TextBlock Text="Bible"
+                               VerticalAlignment="Center"
+                               Style="{StaticResource NavHeader}"/>
+                </DockPanel>
 
-            <!-- Bible -->
-            <Border Grid.Row="1" Style="{StaticResource LuxuryCard}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
+                <WrapPanel Grid.Row="1" Margin="0,0,0,8">
+                    <ComboBox x:Name="BibleTranslationCombo"
+                              Width="168"
+                              Margin="0,0,8,8"
+                              SelectionChanged="BibleTranslationCombo_SelectionChanged"
+                              DisplayMemberPath="DisplayName"
+                              SelectedValuePath="Id"
+                              Style="{StaticResource LuxuryComboBox}"/>
 
-                    <DockPanel Grid.Row="0" LastChildFill="False">
-                        <TextBlock Text="Bible"
-                                   Style="{StaticResource NavHeader}"
-                                   DockPanel.Dock="Left"/>
+                    <ToggleButton x:Name="BibleCompareToggle"
+                                  Content="Compare"
+                                  Margin="0,0,8,8"
+                                  Style="{StaticResource LuxuryToggleButton}"
+                                  Checked="BibleCompareToggle_Checked"
+                                  Unchecked="BibleCompareToggle_Unchecked"/>
 
-                        <StackPanel DockPanel.Dock="Right"
-                                    Orientation="Horizontal"
-                                    VerticalAlignment="Center">
-                            <ComboBox x:Name="BibleTranslationCombo"
-                                      Width="170"
-                                      Margin="0,0,10,0"
-                                      SelectionChanged="BibleTranslationCombo_SelectionChanged"
-                                      DisplayMemberPath="DisplayName"
-                                      SelectedValuePath="Id"
-                                      Style="{StaticResource LuxuryComboBox}"/>
+                    <ComboBox x:Name="BibleCompareTranslationCombo"
+                              Width="168"
+                              Margin="0,0,8,8"
+                              SelectionChanged="BibleCompareTranslationCombo_SelectionChanged"
+                              DisplayMemberPath="DisplayName"
+                              SelectedValuePath="Id"
+                              Style="{StaticResource LuxuryComboBox}"
+                              Visibility="Collapsed"/>
 
-                            <ToggleButton x:Name="BibleCompareToggle"
-                                          Content="Compare"
-                                          Margin="0,0,10,0"
-                                          Style="{StaticResource LuxuryToggleButton}"
-                                          Checked="BibleCompareToggle_Checked"
-                                          Unchecked="BibleCompareToggle_Unchecked"/>
+                    <Button x:Name="BibleDownloadButton"
+                            Content="Download offline"
+                            Click="BibleDownloadButton_Click"
+                            Padding="12,6"
+                            Margin="0,0,0,8"
+                            Background="Transparent"
+                            Foreground="{DynamicResource TextMain}"
+                            BorderBrush="{DynamicResource BorderSoft}"
+                            BorderThickness="1"/>
+                </WrapPanel>
 
-                            <ComboBox x:Name="BibleCompareTranslationCombo"
-                                      Width="170"
-                                      Margin="0,0,10,0"
-                                      SelectionChanged="BibleCompareTranslationCombo_SelectionChanged"
-                                      DisplayMemberPath="DisplayName"
-                                      SelectedValuePath="Id"
-                                      Style="{StaticResource LuxuryComboBox}"
-                                      Visibility="Collapsed"/>
+                <TextBlock Grid.Row="2"
+                           Text="Read scripture instantly with quick book, chapter, verse, or keyword search. Press Ctrl+K to jump."
+                           Margin="0,0,0,10"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextMuted}"/>
 
-                            <Button x:Name="BibleDownloadButton"
-                                    Content="Download offline"
-                                    Click="BibleDownloadButton_Click"
-                                    Padding="12,6"
-                                    Background="Transparent"
-                                    Foreground="{DynamicResource TextMain}"
-                                    BorderBrush="{DynamicResource BorderSoft}"
-                                    BorderThickness="1"
-                                    Cursor="Hand"/>
-                        </StackPanel>
-                    </DockPanel>
-
-                    <TextBlock Grid.Row="1"
-                               Text="Read scripture instantly with quick book, chapter, verse, or keyword"
-                               Margin="0,2,0,12"
-                               Foreground="{DynamicResource TextMuted}"/>
-
-                    <Border Grid.Row="2" Style="{StaticResource LuxuryInner}">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-
-                            <StackPanel Grid.Row="0"
-                                        Orientation="Horizontal"
-                                        Margin="0,0,0,12">
-                                <Border Width="280"
-                                        Margin="0,0,10,0"
-                                        Background="{DynamicResource InputBg}"
-                                        BorderBrush="{DynamicResource InputBorder}"
-                                        BorderThickness="1"
-                                        CornerRadius="12"
-                                        Padding="10,6">
-                                     <DockPanel>
-                                        <!-- Magnifying glass (stroke) -->
-                                        <Path Data="M10,18 A8,8 0 1 1 18,10 A8,8 0 0 1 10,18 M16.5,16.5 L22,22"
-                                              Stroke="{DynamicResource TextMuted}"
-                                              StrokeThickness="1.6"
-                                              StrokeStartLineCap="Round"
-                                              StrokeEndLineCap="Round"
-                                              StrokeLineJoin="Round"
-                                              Width="18"
-                                              Height="18"
-                                              Stretch="Uniform"
-                                              Margin="0,0,8,0"/>
-                                         <TextBox x:Name="BibleSearchBox"
-                                                  BorderThickness="0"
-                                                  Background="Transparent"
-                                                  Foreground="{DynamicResource TextMain}"
-                                                  MinHeight="26"
-                                                  VerticalContentAlignment="Center"
-                                                  KeyDown="BibleSearchBox_KeyDown"
-                                                  ToolTip="Search by book, chapter, verse, or keyword"
-                                                  Padding="4,0"/>
-                                    </DockPanel>
-                                </Border>
-                                 <Button Content="Search"
-                                         Click="BibleSearchButton_Click"
-                                         Padding="18,10"
-                                         Margin="0,0,8,0"
-                                         Background="{DynamicResource AccentPrimary}"
-                                         Foreground="{DynamicResource OnAccent}"
-                                         BorderBrush="{DynamicResource AccentPrimary}"
-                                         BorderThickness="1"
-                                         Cursor="Hand"
-                                         FontWeight="SemiBold"/>
-                                 <Button Content="Clear"
-                                          Click="BibleSearchClearButton_Click"
-                                          Padding="16,10"
+                <Border Grid.Row="3" Margin="0,0,0,8">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right"
+                                Content="Search"
+                                Click="BibleSearchButton_Click"
+                                Padding="14,8"
+                                Margin="8,0,0,0"
+                                Background="{DynamicResource AccentPrimary}"
+                                Foreground="{DynamicResource OnAccent}"
+                                BorderBrush="{DynamicResource AccentPrimary}"/>
+                        <Button DockPanel.Dock="Right"
+                                Content="Clear"
+                                Click="BibleSearchClearButton_Click"
+                                Padding="12,8"
+                                Margin="8,0,0,0"/>
+                        <Border Background="{DynamicResource InputBg}"
+                                BorderBrush="{DynamicResource InputBorder}"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="10,6">
+                             <DockPanel>
+                                <Path Data="M10,18 A8,8 0 1 1 18,10 A8,8 0 0 1 10,18 M16.5,16.5 L22,22"
+                                      Stroke="{DynamicResource TextMuted}"
+                                      StrokeThickness="1.6"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      Width="18"
+                                      Height="18"
+                                      Stretch="Uniform"
+                                      Margin="0,0,8,0"/>
+                                 <TextBox x:Name="BibleSearchBox"
+                                          BorderThickness="0"
                                           Background="Transparent"
                                           Foreground="{DynamicResource TextMain}"
-                                          BorderBrush="{DynamicResource BorderSoft}"
-                                          BorderThickness="1"
-                                          Cursor="Hand"/>
+                                          MinHeight="26"
+                                          VerticalContentAlignment="Center"
+                                          KeyDown="BibleSearchBox_KeyDown"
+                                          ToolTip="Search by book, chapter, verse, or keyword"
+                                          Padding="4,0"/>
+                            </DockPanel>
+                        </Border>
+                    </DockPanel>
+                </Border>
 
-                                <Border Width="1" Margin="12,2,12,2" Background="{DynamicResource BorderSoft}"/>
+                <Border Grid.Row="4" Style="{StaticResource LuxuryInner}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
 
-                                 <Button Content="A-"
-                                        Click="BibleFontSmallerButton_Click"
-                                        Padding="10,8"
-                                        Background="Transparent"
-                                        Foreground="{DynamicResource TextMain}"
-                                        BorderBrush="{DynamicResource BorderSoft}"
-                                        BorderThickness="1"
-                                        Cursor="Hand"
-                                        FontWeight="SemiBold"/>
-
-                                <Slider x:Name="BibleFontSizeSlider"
-                                        Width="72"
-                                        Margin="8,0,8,0"
-                                        Minimum="12"
-                                        Maximum="28"
-                                        Value="16"
-                                        SmallChange="1"
-                                        LargeChange="2"
-                                        Style="{StaticResource LuxurySlider}"
-                                        ValueChanged="BibleFontSizeSlider_ValueChanged"/>
-
-                                 <Button Content="A+"
-                                        Click="BibleFontLargerButton_Click"
-                                        Padding="10,8"
-                                        Background="Transparent"
-                                        Foreground="{DynamicResource TextMain}"
-                                        BorderBrush="{DynamicResource BorderSoft}"
-                                        BorderThickness="1"
-                                        Cursor="Hand"
-                                        FontWeight="SemiBold"/>
-                            </StackPanel>
-
-                             <WrapPanel Grid.Row="1"
-                                        Margin="0,0,0,12">
+                        <WrapPanel Grid.Row="0" Margin="0,0,0,8">
+                            <StackPanel Margin="0,0,10,8">
+                                <TextBlock Text="Book" FontSize="11" Foreground="{DynamicResource TextMuted}" Margin="2,0,0,4"/>
                                 <ComboBox x:Name="BookCombo"
-                                          Width="160"
-                                          Margin="0,0,10,0"
+                                          Width="168"
                                           SelectionChanged="BookCombo_SelectionChanged"
                                           Style="{StaticResource BibleBookComboBox}">
                                     <ComboBox.GroupStyle>
                                         <GroupStyle>
                                             <GroupStyle.HeaderTemplate>
                                                 <DataTemplate>
-            <TextBlock Text="{Binding Name}"
+                                                    <TextBlock Text="{Binding Name}"
                                                                Margin="8,12,8,6"
                                                                Foreground="{DynamicResource TextMuted}"
                                                                FontFamily="{StaticResource FontUIBold}"
@@ -1035,263 +1091,317 @@
                                         </GroupStyle>
                                     </ComboBox.GroupStyle>
                                 </ComboBox>
+                            </StackPanel>
 
+                            <StackPanel Margin="0,0,10,8">
+                                <TextBlock Text="Chapter" FontSize="11" Foreground="{DynamicResource TextMuted}" Margin="2,0,0,4"/>
                                 <ComboBox x:Name="ChapterCombo"
-                                           Width="120"
-                                           Margin="0,0,10,0"
+                                           Width="92"
                                            SelectionChanged="ChapterCombo_SelectionChanged"
                                            Style="{StaticResource BibleNumberComboBox}"/>
+                            </StackPanel>
 
+                            <StackPanel Margin="0,0,10,8">
+                                <TextBlock Text="From" FontSize="11" Foreground="{DynamicResource TextMuted}" Margin="2,0,0,4"/>
                                 <ComboBox x:Name="VerseStartCombo"
-                                           Width="100"
-                                           Margin="0,0,8,0"
+                                           Width="84"
                                            SelectionChanged="VerseStartCombo_SelectionChanged"
                                            Style="{StaticResource BibleNumberComboBox}"/>
+                            </StackPanel>
 
-                                <TextBlock Text="to"
-                                           VerticalAlignment="Center"
-                                           Margin="0,0,8,0"
-                                           Foreground="{DynamicResource TextMuted}"/>
-
+                            <StackPanel Margin="0,0,10,8">
+                                <TextBlock Text="To" FontSize="11" Foreground="{DynamicResource TextMuted}" Margin="2,0,0,4"/>
                                 <ComboBox x:Name="VerseEndCombo"
-                                          Width="100"
-                                          Margin="0,0,10,0"
+                                          Width="84"
                                           SelectionChanged="VerseEndCombo_SelectionChanged"
                                           Style="{StaticResource BibleNumberComboBox}"/>
+                            </StackPanel>
+                        </WrapPanel>
 
-                                  <Button Content="Refresh"
-                                           Click="RefreshBibleButton_Click"
-                                           Padding="16,8"
-                                           Background="{DynamicResource AccentPrimary}"
-                                           Foreground="{DynamicResource OnAccent}"
-                                           BorderBrush="{DynamicResource AccentPrimary}"
-                                           BorderThickness="1"
-                                           Cursor="Hand"
-                                           FontWeight="SemiBold"/>
+                        <DockPanel Grid.Row="1" Margin="0,0,0,8">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Copy verse"
+                                        Click="CopyVerseToNotesButton_Click"
+                                        Padding="10,6"
+                                        Margin="0,0,8,0"
+                                        ToolTip="Copy the current passage into study notes"/>
+                                <Button Content="Bookmark"
+                                        Click="BookmarkPassageButton_Click"
+                                        Padding="10,6"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                 <Button Content="A-"
+                                        Click="BibleFontSmallerButton_Click"
+                                        Padding="10,6"
+                                        ToolTip="Smaller scripture text"/>
+                                <Slider x:Name="BibleFontSizeSlider"
+                                        Width="80"
+                                        Margin="8,0,8,0"
+                                        Minimum="12"
+                                        Maximum="28"
+                                        Value="16"
+                                        SmallChange="1"
+                                        LargeChange="2"
+                                        Style="{StaticResource LuxurySlider}"
+                                        ValueChanged="BibleFontSizeSlider_ValueChanged"/>
+                                 <Button Content="A+"
+                                        Click="BibleFontLargerButton_Click"
+                                        Padding="10,6"
+                                        ToolTip="Larger scripture text"/>
+                            </StackPanel>
+                        </DockPanel>
 
-                             </WrapPanel>
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
+                            <ToggleButton x:Name="PassageViewToggle"
+                                          Content="Passage"
+                                          IsChecked="True"
+                                          Style="{StaticResource LuxuryToggleButton}"
+                                          Margin="0,0,8,0"
+                                          Checked="PassageViewToggle_Checked"/>
+                            <ToggleButton x:Name="SearchViewToggle"
+                                          Content="Search"
+                                          Style="{StaticResource LuxuryToggleButton}"
+                                          Checked="SearchViewToggle_Checked"/>
+                        </StackPanel>
 
-                             <Grid Grid.Row="2">
-                                 <Grid.RowDefinitions>
-                                     <RowDefinition Height="Auto"/>
-                                     <RowDefinition Height="*"/>
-                                     <RowDefinition Height="Auto"/>
-                                 </Grid.RowDefinitions>
+                        <Grid Grid.Row="3">
+                             <Border x:Name="BibleDownloadPanel"
+                                     Background="{DynamicResource BgCardSoft}"
+                                     BorderBrush="{DynamicResource BorderSoft}"
+                                     BorderThickness="1"
+                                     CornerRadius="12"
+                                     Padding="12"
+                                     Margin="0,0,0,12"
+                                     VerticalAlignment="Top"
+                                     Visibility="Collapsed"
+                                     Panel.ZIndex="2">
+                                 <Grid>
+                                     <Grid.ColumnDefinitions>
+                                         <ColumnDefinition Width="*"/>
+                                         <ColumnDefinition Width="Auto"/>
+                                     </Grid.ColumnDefinitions>
+                                     <Grid.RowDefinitions>
+                                         <RowDefinition Height="Auto"/>
+                                         <RowDefinition Height="Auto"/>
+                                     </Grid.RowDefinitions>
 
-                                 <!-- Offline download status -->
-                                 <Border Grid.Row="0"
-                                         x:Name="BibleDownloadPanel"
-                                         Background="{DynamicResource BgCardSoft}"
-                                         BorderBrush="{DynamicResource BorderSoft}"
-                                         BorderThickness="1"
-                                         CornerRadius="12"
-                                         Padding="12"
-                                         Margin="0,0,0,12"
-                                         Visibility="Collapsed">
-                                     <Grid>
-                                         <Grid.ColumnDefinitions>
-                                             <ColumnDefinition Width="*"/>
-                                             <ColumnDefinition Width="Auto"/>
-                                         </Grid.ColumnDefinitions>
-                                         <Grid.RowDefinitions>
-                                             <RowDefinition Height="Auto"/>
-                                             <RowDefinition Height="Auto"/>
-                                         </Grid.RowDefinitions>
+                                     <TextBlock x:Name="BibleDownloadStatus"
+                                                Grid.Row="0"
+                                                Grid.Column="0"
+                                                Text="Preparing offline Bible…"
+                                                Foreground="{DynamicResource TextMain}"
+                                                FontWeight="SemiBold"/>
 
-                                         <TextBlock x:Name="BibleDownloadStatus"
-                                                    Grid.Row="0"
-                                                    Grid.Column="0"
-                                                    Text="Preparing offline Bible…"
-                                                    Foreground="{DynamicResource TextMain}"
-                                                    FontWeight="SemiBold"/>
+                                     <Button x:Name="BibleDownloadCancelButton"
+                                             Grid.Row="0"
+                                             Grid.Column="1"
+                                             Content="Cancel"
+                                             Click="BibleDownloadCancelButton_Click"
+                                             Padding="12,6"/>
 
-                                         <Button x:Name="BibleDownloadCancelButton"
-                                                 Grid.Row="0"
-                                                 Grid.Column="1"
-                                                 Content="Cancel"
-                                                 Click="BibleDownloadCancelButton_Click"
-                                                 Padding="12,6"
-                                                 Background="Transparent"
-                                                 Foreground="{DynamicResource TextMain}"
-                                                 BorderBrush="{DynamicResource BorderSoft}"
-                                                 BorderThickness="1"
-                                                 Cursor="Hand"/>
+                                     <ProgressBar x:Name="BibleDownloadProgress"
+                                                  Grid.Row="1"
+                                                  Grid.Column="0"
+                                                  Grid.ColumnSpan="2"
+                                                  Height="10"
+                                                  Margin="0,10,0,0"
+                                                  Minimum="0"
+                                                  Maximum="100"/>
+                                 </Grid>
+                             </Border>
 
-                                         <ProgressBar x:Name="BibleDownloadProgress"
-                                                      Grid.Row="1"
-                                                      Grid.Column="0"
-                                                      Grid.ColumnSpan="2"
-                                                      Height="10"
-                                                      Margin="0,10,0,0"
-                                                      Minimum="0"
-                                                      Maximum="100"/>
-                                     </Grid>
-                                 </Border>
+                              <Border Background="Transparent"
+                                      BorderThickness="0"
+                                      Padding="4,2,8,8"
+                                      ClipToBounds="True">
+                                  <Grid>
+                                      <FlowDocumentScrollViewer x:Name="BibleReader"
+                                                                VerticalScrollBarVisibility="Auto"
+                                                                HorizontalScrollBarVisibility="Disabled"
+                                                                IsToolBarVisible="False"
+                                                                Background="Transparent"
+                                                                Foreground="{DynamicResource TextMain}"
+                                                                FontFamily="{StaticResource FontSubText}"
+                                                                FontSize="16"
+                                                                PreviewMouseWheel="BibleReader_PreviewMouseWheel"
+                                                                ClipToBounds="True"
+                                                                Visibility="Collapsed">
+                                      </FlowDocumentScrollViewer>
 
-                                  <Border Grid.Row="1"
-                                          Background="Transparent"
-                                          BorderThickness="0"
-                                          Padding="2"
-                                          ClipToBounds="True">
-                                      <Grid>
-                                          <FlowDocumentScrollViewer x:Name="BibleReader"
-                                                                    VerticalScrollBarVisibility="Auto"
-                                                                    HorizontalScrollBarVisibility="Disabled"
-                                                                    IsToolBarVisible="False"
-                                                                    Background="Transparent"
-                                                                    Foreground="{DynamicResource TextMain}"
-                                                                    FontFamily="{StaticResource FontSubText}"
-                                                                    FontSize="16"
-                                                                    PreviewMouseWheel="BibleReader_PreviewMouseWheel"
-                                                                    ClipToBounds="True"
-                                                                    Visibility="Collapsed">
-                                          </FlowDocumentScrollViewer>
+                                      <Border x:Name="BibleComparePanel"
+                                              Background="Transparent"
+                                              BorderThickness="0"
+                                              Visibility="Collapsed">
+                                          <Grid>
+                                              <Grid.RowDefinitions>
+                                                  <RowDefinition Height="Auto"/>
+                                                  <RowDefinition Height="*"/>
+                                              </Grid.RowDefinitions>
 
-                                          <Border x:Name="BibleComparePanel"
-                                                  Background="Transparent"
-                                                  BorderThickness="0"
-                                                  Visibility="Collapsed">
-                                              <Grid>
-                                                  <Grid.RowDefinitions>
-                                                      <RowDefinition Height="Auto"/>
-                                                      <RowDefinition Height="*"/>
-                                                  </Grid.RowDefinitions>
+                                              <Grid Grid.Row="0" Margin="2,0,2,10">
+                                                  <Grid.ColumnDefinitions>
+                                                      <ColumnDefinition Width="60"/>
+                                                      <ColumnDefinition Width="*"/>
+                                                      <ColumnDefinition Width="*"/>
+                                                  </Grid.ColumnDefinitions>
 
-                                                  <Grid Grid.Row="0" Margin="2,0,2,10">
-                                                      <Grid.ColumnDefinitions>
-                                                          <ColumnDefinition Width="60"/>
-                                                          <ColumnDefinition Width="*"/>
-                                                          <ColumnDefinition Width="*"/>
-                                                      </Grid.ColumnDefinitions>
-
-                                                      <TextBlock Grid.Column="1"
-                                                                 x:Name="BibleCompareLeftHeader"
-                                                                 Text=""
-                                                                 Foreground="{DynamicResource TextMuted}"
-                                                                 FontFamily="{StaticResource FontUIBold}"
-                                                                 FontSize="12"/>
-                                                      <TextBlock Grid.Column="2"
-                                                                 x:Name="BibleCompareRightHeader"
-                                                                 Text=""
-                                                                 Foreground="{DynamicResource TextMuted}"
-                                                                 FontFamily="{StaticResource FontUIBold}"
-                                                                 FontSize="12"/>
-                                                  </Grid>
-
-                                                  <ListBox Grid.Row="1"
-                                                           x:Name="BibleCompareList"
-                                                           BorderThickness="0"
-                                                           Background="Transparent"
-                                                           ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                                           ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                                           FontFamily="{StaticResource FontSubText}"
-                                                           FontSize="16">
-                                                      <ListBox.ItemTemplate>
-                                                          <DataTemplate>
-                                                              <Border BorderBrush="{DynamicResource BorderSoft}"
-                                                                      BorderThickness="0,0,0,1"
-                                                                      Padding="0,10,0,10">
-                                                                  <Grid>
-                                                                      <Grid.ColumnDefinitions>
-                                                                          <ColumnDefinition Width="60"/>
-                                                                          <ColumnDefinition Width="*"/>
-                                                                          <ColumnDefinition Width="*"/>
-                                                                      </Grid.ColumnDefinitions>
-
-                                                                      <TextBlock Grid.Column="0"
-                                                                                 Text="{Binding VerseNumber}"
-                                                                                 Foreground="{DynamicResource TextMuted}"
-                                                                                 FontFamily="{StaticResource FontUIBold}"
-                                                                                 VerticalAlignment="Top"
-                                                                                 Margin="0,0,10,0"/>
-
-                                                                      <TextBlock Grid.Column="1"
-                                                                                 Text="{Binding LeftText}"
-                                                                                 Foreground="{DynamicResource TextMain}"
-                                                                                 TextWrapping="Wrap"
-                                                                                 Margin="0,0,16,0"/>
-
-                                                                      <TextBlock Grid.Column="2"
-                                                                                 Text="{Binding RightText}"
-                                                                                 Foreground="{DynamicResource TextMain}"
-                                                                                 TextWrapping="Wrap"/>
-                                                                  </Grid>
-                                                              </Border>
-                                                          </DataTemplate>
-                                                      </ListBox.ItemTemplate>
-                                                  </ListBox>
+                                                  <TextBlock Grid.Column="1"
+                                                             x:Name="BibleCompareLeftHeader"
+                                                             Foreground="{DynamicResource TextMuted}"
+                                                             FontFamily="{StaticResource FontUIBold}"
+                                                             FontSize="12"/>
+                                                  <TextBlock Grid.Column="2"
+                                                             x:Name="BibleCompareRightHeader"
+                                                             Foreground="{DynamicResource TextMuted}"
+                                                             FontFamily="{StaticResource FontUIBold}"
+                                                             FontSize="12"/>
                                               </Grid>
-                                          </Border>
-                                      </Grid>
-                                  </Border>
 
-                                  <TextBlock Grid.Row="1"
-                                             x:Name="BibleStatusText"
-                                            Text="Select a book and chapter"
-                                             Foreground="{DynamicResource TextMuted}"
-                                            HorizontalAlignment="Center"
-                                            VerticalAlignment="Center"
-                                           TextAlignment="Center"
-                                           TextWrapping="Wrap"
-                                              Background="{DynamicResource SelectionFill}"
-                                               Padding="20"
-                                              Visibility="Collapsed"/>
+                                              <ListBox Grid.Row="1"
+                                                       x:Name="BibleCompareList"
+                                                       BorderThickness="0"
+                                                       Background="Transparent"
+                                                       ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                                       FontFamily="{StaticResource FontSubText}"
+                                                       FontSize="16">
+                                                  <ListBox.ItemTemplate>
+                                                      <DataTemplate>
+                                                          <Border BorderBrush="{DynamicResource BorderSoft}"
+                                                                  BorderThickness="0,0,0,1"
+                                                                  Padding="0,12,0,12">
+                                                              <Grid>
+                                                                  <Grid.ColumnDefinitions>
+                                                                      <ColumnDefinition Width="48"/>
+                                                                      <ColumnDefinition Width="*"/>
+                                                                      <ColumnDefinition Width="*"/>
+                                                                  </Grid.ColumnDefinitions>
 
-                                  <Border Grid.Row="2"
-                                          Margin="0,16,0,0"
-                                          Padding="0,12,0,0"
-                                          BorderThickness="0,1,0,0"
-                                          BorderBrush="{DynamicResource BorderSoft}"
-                                          MaxHeight="260">
-                                      <Grid>
-                                          <Grid.RowDefinitions>
-                                              <RowDefinition Height="Auto"/>
-                                              <RowDefinition Height="Auto"/>
-                                              <RowDefinition Height="*"/>
-                                          </Grid.RowDefinitions>
+                                                                  <TextBlock Grid.Column="0"
+                                                                             Text="{Binding VerseNumber}"
+                                                                             Foreground="{DynamicResource TextMuted}"
+                                                                             FontFamily="{StaticResource FontUIBold}"
+                                                                             VerticalAlignment="Top"
+                                                                             Margin="0,0,10,0"/>
 
-                                          <TextBlock Grid.Row="0"
-                                                     Text="Search results"
-                                                     FontWeight="SemiBold"
-                                                     Foreground="{DynamicResource TextMain}"/>
-                                          <TextBlock Grid.Row="1"
-                                                     x:Name="BibleSearchStatus"
-                                                     Text="Enter a keyword to search across scripture."
-                                                     Foreground="{DynamicResource TextMuted}"
-                                                     Margin="0,4,0,8"/>
+                                                                  <TextBlock Grid.Column="1"
+                                                                             Text="{Binding LeftText}"
+                                                                             TextWrapping="Wrap"
+                                                                             Margin="0,0,16,0"
+                                                                             LineHeight="24"/>
 
-                                         <ListBox Grid.Row="2"
-                                                  x:Name="BibleSearchResults"
-                                                  BorderThickness="0"
-                                                  Background="Transparent"
-                                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                                  PreviewMouseLeftButtonUp="BibleSearchResults_PreviewMouseLeftButtonUp"
-                                                  SelectionChanged="BibleSearchResults_SelectionChanged"
-                                                  Visibility="Collapsed">
-                                             <ListBox.ItemTemplate>
-                                                 <DataTemplate>
-                                                     <StackPanel Margin="0,0,0,12">
-                                                          <TextBlock Text="{Binding Reference}"
-                                                                     FontWeight="SemiBold"
-                                                                     Foreground="{DynamicResource TextMain}"/>
-                                                          <TextBlock Text="{Binding Text}"
-                                                                     TextWrapping="Wrap"
-                                                                     Foreground="{DynamicResource TextMuted}"/>
-                                                      </StackPanel>
-                                                  </DataTemplate>
-                                              </ListBox.ItemTemplate>
-                                          </ListBox>
-                                      </Grid>
-                                  </Border>
-                            </Grid>
+                                                                  <TextBlock Grid.Column="2"
+                                                                             Text="{Binding RightText}"
+                                                                             TextWrapping="Wrap"
+                                                                             LineHeight="24"/>
+                                                              </Grid>
+                                                          </Border>
+                                                      </DataTemplate>
+                                                  </ListBox.ItemTemplate>
+                                              </ListBox>
+                                          </Grid>
+                                      </Border>
+                                  </Grid>
+                              </Border>
+
+                              <TextBlock x:Name="BibleStatusText"
+                                        Text="Select a book and chapter"
+                                         Foreground="{DynamicResource TextMuted}"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap"
+                                          Padding="20"
+                                          Visibility="Collapsed"/>
+
+                              <Border x:Name="BibleSearchPanel"
+                                      Background="{DynamicResource BgCardSoft}"
+                                      Padding="8"
+                                      Visibility="Collapsed">
+                                  <Grid>
+                                      <Grid.RowDefinitions>
+                                          <RowDefinition Height="Auto"/>
+                                          <RowDefinition Height="Auto"/>
+                                          <RowDefinition Height="*"/>
+                                      </Grid.RowDefinitions>
+
+                                      <TextBlock Grid.Row="0"
+                                                 Text="Search results"
+                                                 FontWeight="SemiBold"/>
+                                      <TextBlock Grid.Row="1"
+                                                 x:Name="BibleSearchStatus"
+                                                 Text="Enter a keyword to search across scripture."
+                                                 Foreground="{DynamicResource TextMuted}"
+                                                 Margin="0,4,0,8"
+                                                 TextWrapping="Wrap"/>
+
+                                     <ListBox Grid.Row="2"
+                                              x:Name="BibleSearchResults"
+                                              BorderThickness="0"
+                                              Background="Transparent"
+                                              PreviewMouseLeftButtonUp="BibleSearchResults_PreviewMouseLeftButtonUp"
+                                              SelectionChanged="BibleSearchResults_SelectionChanged"
+                                              Visibility="Collapsed">
+                                         <ListBox.ItemTemplate>
+                                             <DataTemplate>
+                                                 <StackPanel Margin="0,0,0,12">
+                                                      <TextBlock Text="{Binding Reference}"
+                                                                 FontWeight="SemiBold"/>
+                                                      <TextBlock Text="{Binding Text}"
+                                                                 TextWrapping="Wrap"
+                                                                 Foreground="{DynamicResource TextMuted}"/>
+                                                  </StackPanel>
+                                              </DataTemplate>
+                                          </ListBox.ItemTemplate>
+                                      </ListBox>
+                                  </Grid>
+                              </Border>
                         </Grid>
-                    </Border>
-                </Grid>
-            </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+        </Grid>
 
-        </Grid>
-        </Grid>
+        <!-- Quick jump overlay -->
+        <Border x:Name="QuickJumpOverlay"
+                Grid.Row="1"
+                Background="#88000000"
+                Visibility="Collapsed"
+                MouseLeftButtonDown="QuickJumpOverlay_MouseLeftButtonDown">
+            <Border Width="460"
+                    VerticalAlignment="Top"
+                    Margin="0,80,0,0"
+                    Background="{DynamicResource BgCard}"
+                    BorderBrush="{DynamicResource BorderSoft}"
+                    BorderThickness="1"
+                    CornerRadius="16"
+                    Padding="18"
+                    MouseLeftButtonDown="QuickJumpCard_MouseLeftButtonDown">
+                <StackPanel>
+                    <TextBlock Text="Jump to verse"
+                               Style="{StaticResource NavHeader}"
+                               Margin="0,0,0,6"/>
+                    <TextBlock Text="Try rom 8:28 or gen 1:1-5"
+                               Foreground="{DynamicResource TextMuted}"
+                               Margin="0,0,0,10"/>
+                    <Border Background="{DynamicResource InputBg}"
+                            BorderBrush="{DynamicResource InputBorder}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="8">
+                        <TextBox x:Name="QuickJumpBox"
+                                 BorderThickness="0"
+                                 Background="Transparent"
+                                 FontSize="16"
+                                 KeyDown="QuickJumpBox_KeyDown"/>
+                    </Border>
+                    <TextBlock x:Name="QuickJumpStatus"
+                               Margin="0,10,0,0"
+                               Foreground="{DynamicResource TextMuted}"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </Border>
     </Grid>
     </Border>
 </Window>

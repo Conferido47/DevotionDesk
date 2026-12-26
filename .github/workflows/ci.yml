@@ -18,7 +18,12 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Restore
-        run: dotnet restore "DevotionDesk/DevotionDesk.csproj"
+        run: |
+          dotnet restore "DevotionDesk/DevotionDesk.csproj"
+          dotnet restore "DevotionDesk.Tests/DevotionDesk.Tests.csproj"
 
       - name: Build
         run: dotnet build "DevotionDesk/DevotionDesk.csproj" -c Release --no-restore
+
+      - name: Test
+        run: dotnet test "DevotionDesk.Tests/DevotionDesk.Tests.csproj" -c Release --nologo

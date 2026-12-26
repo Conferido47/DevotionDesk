@@ -20,6 +20,11 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using System.Xml;
 using Microsoft.Win32;
+using DevotionDesk.Core.Pdf;
+using DevotionDesk.Core.Scripture;
+using DevotionDesk.Core.Storage;
+using CoreAppSettings = DevotionDesk.Core.Storage.AppSettings;
+using CorePdfReaderState = DevotionDesk.Core.Storage.PdfReaderState;
 
 namespace DevotionDesk
 {
@@ -263,9 +268,18 @@ namespace DevotionDesk
         private bool _suppressPdfPageChange;
         private bool _restorePdfStatePending;
         private string? _currentPdfFileName;
-        private readonly Dictionary<string, PdfReaderState> _pdfReaderStates = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, CorePdfReaderState> _pdfReaderStates = new(StringComparer.OrdinalIgnoreCase);
 
-        private AppSettings _settings = new();
+        private CoreAppSettings _settings = new();
+        private StudyStore? _studyStore;
+        private readonly ObservableCollection<ScriptureReference> _verseChips = new();
+        private readonly ObservableCollection<BookmarkEntry> _bookmarks = new();
+        private int _currentPdfPage = 1;
+        private int _currentPdfPagesCount;
+        private bool _notesOpen;
+        private bool _suppressNotesSave;
+        private int? _pendingVerseStart;
+        private int? _pendingVerseEnd;
 
         private sealed class BibleCompareRow
         {
@@ -279,6 +293,10 @@ namespace DevotionDesk
             InitializeComponent();
 
             BibleSearchResults.ItemsSource = _bibleSearchResults;
+            if (VerseChipsList != null)
+                VerseChipsList.ItemsSource = _verseChips;
+            if (BookmarksListBox != null)
+                BookmarksListBox.ItemsSource = _bookmarks;
 
             if (BibleCompareList != null)
                 BibleCompareList.ItemsSource = _bibleCompareRows;
@@ -306,6 +324,7 @@ namespace DevotionDesk
             _aliasesPath = Path.Combine(_devotionalsFolder, "pdf_aliases.json");
             _pdfStatePath = Path.Combine(_appDataDir, "pdf_reader_state.json");
             _settingsPath = Path.Combine(_appDataDir, "settings.json");
+            _studyStore = new StudyStore(_appDataDir);
 
             PdfWebView.Visibility = Visibility.Collapsed;
             ReaderStatusText.Visibility = Visibility.Visible;
@@ -391,6 +410,8 @@ namespace DevotionDesk
                 LoadAliases();
                 LoadSettings();
                 try { UpdateThemeToggleButtons(); } catch { }
+                ApplyPersistedLayout();
+                LoadBookmarksIntoUi();
 
                 InitializeBibleTranslations();
                 ApplyBibleTranslation(_settings.BibleTranslation, persist: false);
@@ -404,7 +425,9 @@ namespace DevotionDesk
                 TrySelectLastOpenedPdf();
 
                 InitializeBibleSelectors();
+                PrepareBiblePassageRestore();
                 await LoadSelectedBibleChapterAsync();
+                SetBibleFontSize(_settings.BibleFontSize, syncSlider: true);
             }
             catch (Exception ex)
             {
@@ -431,10 +454,8 @@ namespace DevotionDesk
                 foreach (var path in pdfPaths)
                 {
                     var fileName = Path.GetFileName(path);
-                    var display = MakeDefaultFriendlyName(fileName);
-
-                    if (_aliases.TryGetValue(fileName, out var alias) && !string.IsNullOrWhiteSpace(alias))
-                        display = alias;
+                    _aliases.TryGetValue(fileName, out var alias);
+                    var display = PdfTitleFormatter.PreferDisplayName(alias, metadataTitle: null, fileName);
 
                     _pdfItems.Add(new PdfItem
                     {
@@ -495,6 +516,8 @@ namespace DevotionDesk
 
                 _currentPdfFileName = item.FileName;
                 _settings.LastOpenedPdf = _currentPdfFileName;
+                _lastStudyPageRequested = 0;
+                _lastStudyPdfRequested = null;
                 SaveSettings();
 
                 _restorePdfStatePending = true;
@@ -559,7 +582,7 @@ namespace DevotionDesk
             _aliases.Remove(item.FileName);
             SaveAliases();
 
-            item.DisplayName = MakeDefaultFriendlyName(item.FileName);
+            item.DisplayName = PdfTitleFormatter.FromFileName(item.FileName);
         }
 
         // -------------------------
@@ -664,11 +687,14 @@ namespace DevotionDesk
                 if (!Directory.Exists(src))
                     return;
 
-                var marker = Path.Combine(dst, "pdfjs", "web", "viewer.html");
-                if (File.Exists(marker))
+                var stampPath = Path.Combine(dst, ".dd-assets");
+                var stamp = "2.0.0";
+                if (File.Exists(stampPath) && string.Equals(File.ReadAllText(stampPath).Trim(), stamp, StringComparison.Ordinal))
                     return;
 
                 CopyDirectory(src, dst);
+                Directory.CreateDirectory(dst);
+                File.WriteAllText(stampPath, stamp);
             }
             catch
             {
@@ -726,7 +752,7 @@ namespace DevotionDesk
 
         private void LoadSettings()
         {
-            _settings = new AppSettings();
+            _settings = new CoreAppSettings();
 
             if (!File.Exists(_settingsPath))
                 return;
@@ -734,13 +760,11 @@ namespace DevotionDesk
             try
             {
                 var json = File.ReadAllText(_settingsPath);
-                var s = JsonSerializer.Deserialize<AppSettings>(json);
-                if (s != null)
-                    _settings = s;
+                _settings = SettingsMigrator.LoadSettings(json);
             }
             catch
             {
-                _settings = new AppSettings();
+                _settings = new CoreAppSettings();
             }
         }
 
@@ -748,7 +772,8 @@ namespace DevotionDesk
         {
             try
             {
-                var json = JsonSerializer.Serialize(_settings, new JsonSerializerOptions { WriteIndented = true });
+                CaptureLayoutIntoSettings();
+                var json = SettingsMigrator.SaveSettings(_settings);
                 File.WriteAllText(_settingsPath, json);
             }
             catch
@@ -787,7 +812,8 @@ namespace DevotionDesk
         private void UpdateThemeToggleButtons()
         {
             var isDark = string.Equals(_settings.Theme, "Dark", StringComparison.OrdinalIgnoreCase);
-            var isLight = !isDark;
+            var isSepia = string.Equals(_settings.Theme, "Sepia", StringComparison.OrdinalIgnoreCase);
+            var isLight = !isDark && !isSepia;
 
             Brush accent;
             Brush onAccent;
@@ -818,6 +844,18 @@ namespace DevotionDesk
                 ThemeDarkButton.BorderBrush = isDark ? accent : border;
                 ThemeDarkButton.Foreground = isDark ? onAccent : text;
             }
+
+            if (ThemeSepiaButton != null)
+            {
+                ThemeSepiaButton.Background = isSepia ? accent : Brushes.Transparent;
+                ThemeSepiaButton.BorderBrush = isSepia ? accent : border;
+                ThemeSepiaButton.Foreground = isSepia ? onAccent : text;
+            }
+        }
+
+        private void ThemeSepiaButton_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyThemeAndPersist("Sepia");
         }
 
         private void ThemeLightButton_Click(object sender, RoutedEventArgs e)
@@ -916,15 +954,6 @@ namespace DevotionDesk
                 PdfListBox.SelectedItem = match;
         }
 
-        private sealed class AppSettings
-        {
-            public string? LastOpenedPdf { get; set; }
-            public string Theme { get; set; } = "Light"; // "Light" or "Dark"
-            public string BibleTranslation { get; set; } = "kjv";
-            public bool BibleCompareEnabled { get; set; }
-            public string BibleCompareTranslation { get; set; } = "web";
-        }
-
         private string GetPdfJsBridgeScript()
         {
             // Runs on every document; only activates when pdf.js viewer is present.
@@ -953,12 +982,10 @@ namespace DevotionDesk
       }
       body { background: var(--dd-bg) !important; }
       #sidebarContainer, #secondaryToolbar, #toolbarViewerRight, #toolbarViewerMiddle, #toolbarViewerLeft { display: none !important; }
-      #toolbarViewer { display: none !important; }
-      #toolbarContainer { box-shadow: none !important; border-bottom: none !important; background: transparent !important; }
+      #toolbarViewer, #toolbarContainer, .toolbar, #toolbarSidebar { display: none !important; }
+      #mainContainer, #viewerContainer { top: 0 !important; }
       /* Keep findbar working (Ctrl+F) */
-      #findbar { background: var(--dd-card) !important; border: 1px solid var(--dd-border) !important; border-radius: 12px !important; }
-      /* Remove top offset since toolbar is hidden */
-      #viewerContainer { top: 0 !important; }
+      #findbar { display: block !important; background: var(--dd-card) !important; border: 1px solid var(--dd-border) !important; border-radius: 12px !important; }
       #outerContainer.sidebarOpen #viewerContainer { left: 0 !important; }
     `;
     const el = document.createElement('style');
@@ -981,10 +1008,31 @@ namespace DevotionDesk
     return null;
   };
 
+  const readDomPageCount = () => {
+    try {
+      const raw = (document.getElementById('numPages') || {}).textContent || '';
+      const m = raw.match(/(\d+)\s*$/);
+      if (m) return parseInt(m[1], 10) || 0;
+    } catch { }
+    return 0;
+  };
+
+  const hideNativeToolbar = () => {
+    try {
+      ['toolbarViewer','toolbarContainer','secondaryToolbar','sidebarContainer'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.setProperty('display', 'none', 'important');
+      });
+      const viewer = document.getElementById('viewerContainer');
+      if (viewer) viewer.style.setProperty('top', '0', 'important');
+    } catch { }
+  };
+
   const postState = (app) => {
     try {
       if (!window.chrome || !chrome.webview) return;
-      const pagesCount = app.pagesCount || 0;
+      hideNativeToolbar();
+      const pagesCount = app.pagesCount || (app.pdfDocument && app.pdfDocument.numPages) || readDomPageCount() || 0;
       const page = app.page || 1;
       const scale = (app.pdfViewer && app.pdfViewer.currentScale) ? app.pdfViewer.currentScale : 1;
       chrome.webview.postMessage({
@@ -1050,10 +1098,44 @@ namespace DevotionDesk
     async getState() {
       const app = await waitForPdfJs();
       if (!app) return null;
-      const pagesCount = app.pagesCount || 0;
+      const pagesCount = app.pagesCount || (app.pdfDocument && app.pdfDocument.numPages) || readDomPageCount() || 0;
       const page = app.page || 1;
       const scale = (app.pdfViewer && app.pdfViewer.currentScale) ? app.pdfViewer.currentScale : 1;
       return { page, pagesCount, scale };
+    },
+    async getPageText(pageNumber) {
+      const app = await waitForPdfJs();
+      if (!app || !app.pdfDocument) return '';
+      const n = Number(pageNumber) || app.page || 1;
+      const page = await app.pdfDocument.getPage(n);
+      const content = await page.getTextContent();
+      const text = (content.items || []).map(it => it.str || '').join(' ');
+      try {
+        if (window.chrome && chrome.webview) {
+          chrome.webview.postMessage({ type: 'pageText', page: n, text });
+        }
+      } catch { }
+      return text;
+    },
+    async getAllPageTexts() {
+      const app = await waitForPdfJs();
+      if (!app || !app.pdfDocument) return [];
+      const total = app.pdfDocument.numPages || app.pagesCount || 0;
+      const texts = [];
+      for (let i = 1; i <= total; i++) {
+        const page = await app.pdfDocument.getPage(i);
+        const content = await page.getTextContent();
+        texts.push((content.items || []).map(it => it.str || '').join(' '));
+      }
+      return texts;
+    },
+    async getDocumentTitle() {
+      const app = await waitForPdfJs();
+      if (!app || !app.pdfDocument) return '';
+      try {
+        const meta = await app.pdfDocument.getMetadata();
+        return (meta && meta.info && meta.info.Title) ? String(meta.info.Title) : '';
+      } catch { return ''; }
     },
     async findAndJump(query) {
       const app = await waitForPdfJs();
@@ -1099,7 +1181,10 @@ namespace DevotionDesk
     app.eventBus.on('pagechanging', onAny);
     app.eventBus.on('scalechanging', onAny);
     app.eventBus.on('documentloaded', onAny);
+    hideNativeToolbar();
     postState(app);
+    setTimeout(() => postState(app), 250);
+    setTimeout(() => postState(app), 1000);
   })();
 })();";
         }
@@ -1154,13 +1239,26 @@ namespace DevotionDesk
         {
             try
             {
-                using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+                var json = e.WebMessageAsJson;
+                if (json.Length >= 2 && json[0] == '"')
+                    json = JsonSerializer.Deserialize<string>(json) ?? json;
+
+                using var doc = JsonDocument.Parse(json);
                 var root = doc.RootElement;
 
                 if (!root.TryGetProperty("type", out var typeEl))
                     return;
 
-                if (!string.Equals(typeEl.GetString(), "pdfState", StringComparison.OrdinalIgnoreCase))
+                var type = typeEl.GetString();
+                if (string.Equals(type, "pageText", StringComparison.OrdinalIgnoreCase))
+                {
+                    var textPage = root.TryGetProperty("page", out var pageTextEl) ? pageTextEl.GetInt32() : 0;
+                    var pageText = root.TryGetProperty("text", out var textEl) ? textEl.GetString() ?? string.Empty : string.Empty;
+                    Dispatcher.Invoke(() => ApplyDetectedPageText(textPage, pageText));
+                    return;
+                }
+
+                if (!string.Equals(type, "pdfState", StringComparison.OrdinalIgnoreCase))
                     return;
 
                 var page = root.TryGetProperty("page", out var pageEl) ? pageEl.GetInt32() : 1;
@@ -1172,11 +1270,14 @@ namespace DevotionDesk
                 Dispatcher.Invoke(() =>
                 {
                     UpdatePdfToolbarState(page, pagesCount, scale, canPrev, canNext);
+                    _currentPdfPage = page;
+                    _currentPdfPagesCount = pagesCount;
 
                     if (_restorePdfStatePending)
                         TryRestorePdfState(page, pagesCount);
 
                     SavePdfReaderStateFromViewer(page, scale);
+                    _ = RefreshPageStudyContextAsync(page);
                 });
             }
             catch
@@ -1189,8 +1290,8 @@ namespace DevotionDesk
         {
             // Best-effort: request state refresh once navigation completes.
             _ = ApplyPdfThemeToWebViewAsync();
-            _ = PdfExecuteAsync("window.ddApi && window.ddApi.getState && window.ddApi.getState()")
-                .ContinueWith(_ => { }, TaskScheduler.Default);
+            _ = PdfExecuteAsync("window.ddApi && window.ddApi.getState && window.ddApi.getState()");
+            _ = RefreshPdfChromeAsync();
         }
 
         private void UpdatePdfToolbarState(int page, int pagesCount, double scale, bool canPrev, bool canNext)
@@ -1198,7 +1299,7 @@ namespace DevotionDesk
             PdfPrevButton.IsEnabled = canPrev;
             PdfNextButton.IsEnabled = canNext;
 
-            PdfPageCountText.Text = $"/ {pagesCount}";
+            PdfPageCountText.Text = pagesCount > 0 ? $"/ {pagesCount}" : "/ —";
 
             _suppressPdfPageChange = true;
             PdfPageTextBox.Text = page.ToString();
@@ -1305,10 +1406,7 @@ namespace DevotionDesk
             try
             {
                 var json = File.ReadAllText(_pdfStatePath);
-                var dict = JsonSerializer.Deserialize<Dictionary<string, PdfReaderState>>(json);
-                if (dict == null)
-                    return;
-
+                var dict = SettingsMigrator.LoadPdfReaderState(json);
                 foreach (var kv in dict)
                     _pdfReaderStates[kv.Key] = kv.Value;
             }
@@ -1323,7 +1421,7 @@ namespace DevotionDesk
             if (string.IsNullOrWhiteSpace(_currentPdfFileName))
                 return;
 
-            _pdfReaderStates[_currentPdfFileName] = new PdfReaderState
+            _pdfReaderStates[_currentPdfFileName] = new CorePdfReaderState
             {
                 Page = page,
                 Scale = scale
@@ -1331,7 +1429,7 @@ namespace DevotionDesk
 
             try
             {
-                var json = JsonSerializer.Serialize(_pdfReaderStates, new JsonSerializerOptions { WriteIndented = true });
+                var json = SettingsMigrator.SavePdfReaderState(_pdfReaderStates);
                 File.WriteAllText(_pdfStatePath, json);
             }
             catch
@@ -1364,12 +1462,6 @@ namespace DevotionDesk
 
             if (state.Scale > 0.1 && Math.Abs(state.Scale - 1.0) > 0.01)
                 _ = PdfExecuteAsync($"window.ddApi && window.ddApi.setScale && window.ddApi.setScale({state.Scale.ToString(System.Globalization.CultureInfo.InvariantCulture)})");
-        }
-
-        private sealed class PdfReaderState
-        {
-            public int Page { get; set; } = 1;
-            public double Scale { get; set; } = 1.0;
         }
 
         private void SortCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1860,6 +1952,7 @@ namespace DevotionDesk
             if (!_bibleSelectorsInitialized || _suppressVerseChange) return;
             EnsureVerseRangeOrder(adjustEnd: true);
             UpdateDisplayedVerses();
+            PersistBiblePassage();
         }
 
         private void VerseEndCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1867,11 +1960,7 @@ namespace DevotionDesk
             if (!_bibleSelectorsInitialized || _suppressVerseChange) return;
             EnsureVerseRangeOrder(adjustEnd: false);
             UpdateDisplayedVerses();
-        }
-
-        private void RefreshBibleButton_Click(object sender, RoutedEventArgs e)
-        {
-            _ = LoadSelectedBibleChapterAsync(true);
+            PersistBiblePassage();
         }
 
         private async Task LoadSelectedBibleChapterAsync(bool explicitRefresh = false)
@@ -1918,12 +2007,23 @@ namespace DevotionDesk
                 VerseEndCombo.ItemsSource = verseNumbers;
                 if (verseNumbers.Count > 0)
                 {
-                    VerseStartCombo.SelectedItem = verseNumbers.First();
-                    VerseEndCombo.SelectedItem = verseNumbers.First();
+                    var start = verseNumbers.First();
+                    var end = verseNumbers.First();
+                    if (_pendingVerseStart is int wantedStart && verseNumbers.Contains(wantedStart))
+                        start = wantedStart;
+                    if (_pendingVerseEnd is int wantedEnd && verseNumbers.Contains(wantedEnd))
+                        end = wantedEnd;
+                    if (end < start)
+                        end = start;
+                    VerseStartCombo.SelectedItem = start;
+                    VerseEndCombo.SelectedItem = end;
                 }
+                _pendingVerseStart = null;
+                _pendingVerseEnd = null;
                 _suppressVerseChange = false;
 
                 UpdateDisplayedVerses();
+                PersistBiblePassage();
             }
             catch (Exception ex)
             {
@@ -2094,7 +2194,7 @@ namespace DevotionDesk
         {
             var doc = new FlowDocument
             {
-                PagePadding = new Thickness(14, 12, 24, 16),
+                PagePadding = new Thickness(18, 14, 28, 22),
                 ColumnWidth = 99999
             };
 
@@ -2110,11 +2210,11 @@ namespace DevotionDesk
 
             var body = new Paragraph
             {
-                Margin = new Thickness(0),
+                Margin = new Thickness(4, 0, 8, 0),
                 FontFamily = (FontFamily)FindResource("FontSubText"),
                 FontSize = _bibleFontSize,
                 Foreground = (Brush)FindResource("TextMain"),
-                LineHeight = Math.Round(_bibleFontSize * 1.55, 2)
+                LineHeight = Math.Round(_bibleFontSize * 1.72, 2)
             };
 
             var numBrush = (Brush)FindResource("TextMuted");
@@ -2163,6 +2263,12 @@ namespace DevotionDesk
                 // Rebuild to keep verse-number sizing proportional.
                 UpdateDisplayedVerses();
             }
+
+            if (IsLoaded)
+            {
+                _settings.BibleFontSize = clamped;
+                SaveSettings();
+            }
         }
 
         private void BibleFontSmallerButton_Click(object sender, RoutedEventArgs e)
@@ -2201,6 +2307,7 @@ namespace DevotionDesk
             _bibleSearchResults.Clear();
             BibleSearchResults.Visibility = Visibility.Collapsed;
             BibleSearchStatus.Text = "Enter a keyword to search across scripture.";
+            ShowPassageView();
         }
 
         private void BibleSearchBox_KeyDown(object sender, KeyEventArgs e)
@@ -2228,6 +2335,7 @@ namespace DevotionDesk
 
             const int limit = 200;
             var offlineReady = IsTranslationOfflineReady(_currentBibleTranslation);
+            ShowSearchView();
             BibleSearchStatus.Text = offlineReady
                 ? "Searching across the Bible…"
                 : "Searching in the selected book…";
@@ -2426,7 +2534,7 @@ namespace DevotionDesk
             return false;
         }
 
-        private async Task NavigateToBibleReferenceAsync(string book, int chapter, int verse)
+        private async Task NavigateToBibleReferenceAsync(string book, int chapter, int verse, int? verseEnd = null)
         {
             if (!_bibleSelectorsInitialized)
                 InitializeBibleSelectors();
@@ -2480,12 +2588,17 @@ namespace DevotionDesk
                 if (verseNumbers.Count > 0)
                 {
                     var chosen = verseNumbers.Contains(verse) ? verse : verseNumbers.First();
+                    var chosenEnd = verseEnd is int endWanted && verseNumbers.Contains(endWanted) ? endWanted : chosen;
+                    if (chosenEnd < chosen)
+                        chosenEnd = chosen;
                     VerseStartCombo.SelectedItem = chosen;
-                    VerseEndCombo.SelectedItem = chosen;
+                    VerseEndCombo.SelectedItem = chosenEnd;
                 }
                 _suppressVerseChange = false;
 
                 UpdateDisplayedVerses();
+                PersistBiblePassage();
+                ShowPassageView();
             }
             catch (OperationCanceledException)
             {
