@@ -9,6 +9,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <!-- Default theme; App.xaml.cs swaps this at startup -->
                 <ResourceDictionary Source="Themes/Theme.Light.xaml"/>
+                <!-- Sepia lives in Themes/Theme.Sepia.xaml and is swapped in at runtime -->
             </ResourceDictionary.MergedDictionaries>
 
         <!-- ===================== -->
